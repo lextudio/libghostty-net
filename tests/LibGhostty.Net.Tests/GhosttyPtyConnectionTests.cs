@@ -14,6 +14,12 @@ public sealed class GhosttyPtyConnectionTests
         connection.ProcessExited += (_, eventArgs) => exit.TrySetResult(eventArgs.ExitCode);
 
         connection.Resize(100, 30);
+        if (!OperatingSystem.IsWindows())
+        {
+            await connection.WriterStream.WriteAsync("\n"u8.ToArray());
+            await connection.WriterStream.FlushAsync();
+        }
+
         var output = await TestAssetLocator.ReadUntilAsync(
             connection.ReaderStream,
             EchoMarker,
@@ -102,7 +108,8 @@ public sealed class GhosttyPtyConnectionTests
                 Rows = 24,
                 Cwd = Environment.CurrentDirectory,
                 App = "/bin/sh",
-                CommandLine = ["-c", $"printf {EchoMarker}"],
+                // It waits for a line: without that it can end before the test resizes it.
+                CommandLine = ["-c", $"read line; printf {EchoMarker}"],
             };
         }
 
