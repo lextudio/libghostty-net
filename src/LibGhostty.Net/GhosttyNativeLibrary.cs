@@ -9,7 +9,7 @@ namespace LibGhostty;
 /// Managed ABI bindings for libghostty-vt 1.x, the terminal library that the Ghostty project releases. The numbers
 /// and structures here are those of its public headers (include/ghostty/vt).
 /// </summary>
-public sealed unsafe class GhosttyNativeLibrary : IDisposable
+public sealed unsafe partial class GhosttyNativeLibrary : IDisposable
 {
     public const int Success = 0;
     public const int TerminalOptionUserdata = 1;
@@ -201,109 +201,84 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     public GhosttyNativeLibrary(string libraryPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(libraryPath);
-        LibraryPath = Path.GetFullPath(libraryPath);
-        _library = NativeLibrary.Load(LibraryPath);
+        if (OperatingSystem.IsBrowser())
+        {
+            LibraryPath = libraryPath; // a name: the engine is part of the runtime
+        }
+        else
+        {
+            LibraryPath = Path.GetFullPath(libraryPath);
+            _library = NativeLibrary.Load(LibraryPath);
+        }
 
         try
         {
-            _terminalNew = Load<TerminalNewDelegate>("ghostty_terminal_new");
-            _terminalFree = Load<TerminalFreeDelegate>("ghostty_terminal_free");
-            _terminalResize = Load<TerminalResizeDelegate>("ghostty_terminal_resize");
-            _terminalSet = Load<TerminalSetDelegate>("ghostty_terminal_set");
-            _terminalWrite = Load<TerminalWriteDelegate>("ghostty_terminal_vt_write");
-            _terminalGetTitle = Load<TerminalGetTitleDelegate>("ghostty_terminal_get");
-            _terminalGetScrollbar = Load<TerminalGetScrollbarDelegate>("ghostty_terminal_get");
-            _terminalGetMouseTracking = Load<TerminalGetBoolDelegate>("ghostty_terminal_get");
-            _terminalGetActiveScreen = Load<TerminalGetIntDelegate>("ghostty_terminal_get");
-            _keyEncoderNew = Load<KeyEncoderNewDelegate>("ghostty_key_encoder_new");
-            _keyEncoderFree = Load<KeyEncoderFreeDelegate>("ghostty_key_encoder_free");
-            _keyEncoderSetFromTerminal = Load<KeyEncoderSetFromTerminalDelegate>(
-                "ghostty_key_encoder_set_from_terminal"
-            );
-            _keyEncoderEncode = Load<KeyEncoderEncodeDelegate>("ghostty_key_encoder_encode");
-            _keyEventNew = Load<KeyEventNewDelegate>("ghostty_key_event_new");
-            _keyEventFree = Load<KeyEventFreeDelegate>("ghostty_key_event_free");
-            _keyEventSetAction = Load<KeyEventSetActionDelegate>("ghostty_key_event_set_action");
-            _keyEventSetKey = Load<KeyEventSetKeyDelegate>("ghostty_key_event_set_key");
-            _keyEventSetMods = Load<KeyEventSetModsDelegate>("ghostty_key_event_set_mods");
-            _keyEventSetConsumedMods = Load<KeyEventSetConsumedModsDelegate>(
-                "ghostty_key_event_set_consumed_mods"
-            );
-            _keyEventSetUtf8 = Load<KeyEventSetUtf8Delegate>("ghostty_key_event_set_utf8");
-            _keyEventSetUnshiftedCodepoint = Load<KeyEventSetUnshiftedCodepointDelegate>(
-                "ghostty_key_event_set_unshifted_codepoint"
-            );
-            _pasteEncode = Load<PasteEncodeDelegate>("ghostty_paste_encode");
-            _mouseEventNew = Load<MouseEventNewDelegate>("ghostty_mouse_event_new");
-            _mouseEventFree = Load<MouseEventFreeDelegate>("ghostty_mouse_event_free");
-            _mouseEventSetAction = Load<MouseEventSetActionDelegate>(
-                "ghostty_mouse_event_set_action"
-            );
-            _mouseEventSetButton = Load<MouseEventSetButtonDelegate>(
-                "ghostty_mouse_event_set_button"
-            );
-            _mouseEventClearButton = Load<MouseEventClearButtonDelegate>(
-                "ghostty_mouse_event_clear_button"
-            );
-            _mouseEventSetMods = Load<MouseEventSetModsDelegate>("ghostty_mouse_event_set_mods");
-            _mouseEventSetPosition = Load<MouseEventSetPositionDelegate>(
-                "ghostty_mouse_event_set_position"
-            );
-            _mouseEncoderNew = Load<MouseEncoderNewDelegate>("ghostty_mouse_encoder_new");
-            _mouseEncoderFree = Load<MouseEncoderFreeDelegate>("ghostty_mouse_encoder_free");
-            _mouseEncoderSetOption = Load<MouseEncoderSetOptionDelegate>(
-                "ghostty_mouse_encoder_set"
-            );
-            _mouseEncoderSetFromTerminal = Load<MouseEncoderSetFromTerminalDelegate>(
-                "ghostty_mouse_encoder_set_from_terminal"
-            );
-            _mouseEncoderEncode = Load<MouseEncoderEncodeDelegate>("ghostty_mouse_encoder_encode");
-            _terminalScrollViewport = Load<TerminalScrollViewportDelegate>(
-                "ghostty_terminal_scroll_viewport"
-            );
+            _terminalNew = Load<TerminalNewDelegate>("ghostty_terminal_new", BrowserImports.ghostty_terminal_new);
+            _terminalFree = Load<TerminalFreeDelegate>("ghostty_terminal_free", BrowserImports.ghostty_terminal_free);
+            _terminalResize = Load<TerminalResizeDelegate>("ghostty_terminal_resize", BrowserImports.ghostty_terminal_resize);
+            _terminalSet = Load<TerminalSetDelegate>("ghostty_terminal_set", BrowserImports.ghostty_terminal_set);
+            _terminalWrite = Load<TerminalWriteDelegate>("ghostty_terminal_vt_write", BrowserImports.ghostty_terminal_vt_write);
+            _terminalGetTitle = Load<TerminalGetTitleDelegate>("ghostty_terminal_get", BrowserImports.ghostty_terminal_get);
+            _terminalGetScrollbar = Load<TerminalGetScrollbarDelegate>("ghostty_terminal_get", BrowserImports.ghostty_terminal_get);
+            _terminalGetMouseTracking = Load<TerminalGetBoolDelegate>("ghostty_terminal_get", BrowserImports.ghostty_terminal_get);
+            _terminalGetActiveScreen = Load<TerminalGetIntDelegate>("ghostty_terminal_get", BrowserImports.ghostty_terminal_get);
+            _keyEncoderNew = Load<KeyEncoderNewDelegate>("ghostty_key_encoder_new", BrowserImports.ghostty_key_encoder_new);
+            _keyEncoderFree = Load<KeyEncoderFreeDelegate>("ghostty_key_encoder_free", BrowserImports.ghostty_key_encoder_free);
+            _keyEncoderSetFromTerminal = Load<KeyEncoderSetFromTerminalDelegate>("ghostty_key_encoder_set_from_terminal", BrowserImports.ghostty_key_encoder_set_from_terminal);
+            _keyEncoderEncode = Load<KeyEncoderEncodeDelegate>("ghostty_key_encoder_encode", BrowserImports.ghostty_key_encoder_encode);
+            _keyEventNew = Load<KeyEventNewDelegate>("ghostty_key_event_new", BrowserImports.ghostty_key_event_new);
+            _keyEventFree = Load<KeyEventFreeDelegate>("ghostty_key_event_free", BrowserImports.ghostty_key_event_free);
+            _keyEventSetAction = Load<KeyEventSetActionDelegate>("ghostty_key_event_set_action", BrowserImports.ghostty_key_event_set_action);
+            _keyEventSetKey = Load<KeyEventSetKeyDelegate>("ghostty_key_event_set_key", BrowserImports.ghostty_key_event_set_key);
+            _keyEventSetMods = Load<KeyEventSetModsDelegate>("ghostty_key_event_set_mods", BrowserImports.ghostty_key_event_set_mods);
+            _keyEventSetConsumedMods = Load<KeyEventSetConsumedModsDelegate>("ghostty_key_event_set_consumed_mods", BrowserImports.ghostty_key_event_set_consumed_mods);
+            _keyEventSetUtf8 = Load<KeyEventSetUtf8Delegate>("ghostty_key_event_set_utf8", BrowserImports.ghostty_key_event_set_utf8);
+            _keyEventSetUnshiftedCodepoint = Load<KeyEventSetUnshiftedCodepointDelegate>("ghostty_key_event_set_unshifted_codepoint", BrowserImports.ghostty_key_event_set_unshifted_codepoint);
+            _pasteEncode = Load<PasteEncodeDelegate>("ghostty_paste_encode", BrowserImports.ghostty_paste_encode);
+            _mouseEventNew = Load<MouseEventNewDelegate>("ghostty_mouse_event_new", BrowserImports.ghostty_mouse_event_new);
+            _mouseEventFree = Load<MouseEventFreeDelegate>("ghostty_mouse_event_free", BrowserImports.ghostty_mouse_event_free);
+            _mouseEventSetAction = Load<MouseEventSetActionDelegate>("ghostty_mouse_event_set_action", BrowserImports.ghostty_mouse_event_set_action);
+            _mouseEventSetButton = Load<MouseEventSetButtonDelegate>("ghostty_mouse_event_set_button", BrowserImports.ghostty_mouse_event_set_button);
+            _mouseEventClearButton = Load<MouseEventClearButtonDelegate>("ghostty_mouse_event_clear_button", BrowserImports.ghostty_mouse_event_clear_button);
+            _mouseEventSetMods = Load<MouseEventSetModsDelegate>("ghostty_mouse_event_set_mods", BrowserImports.ghostty_mouse_event_set_mods);
+            _mouseEventSetPosition = Load<MouseEventSetPositionDelegate>("ghostty_mouse_event_set_position", BrowserImports.ghostty_mouse_event_set_position);
+            _mouseEncoderNew = Load<MouseEncoderNewDelegate>("ghostty_mouse_encoder_new", BrowserImports.ghostty_mouse_encoder_new);
+            _mouseEncoderFree = Load<MouseEncoderFreeDelegate>("ghostty_mouse_encoder_free", BrowserImports.ghostty_mouse_encoder_free);
+            _mouseEncoderSetOption = Load<MouseEncoderSetOptionDelegate>("ghostty_mouse_encoder_set", BrowserImports.ghostty_mouse_encoder_set);
+            _mouseEncoderSetFromTerminal = Load<MouseEncoderSetFromTerminalDelegate>("ghostty_mouse_encoder_set_from_terminal", BrowserImports.ghostty_mouse_encoder_set_from_terminal);
+            _mouseEncoderEncode = Load<MouseEncoderEncodeDelegate>("ghostty_mouse_encoder_encode", BrowserImports.ghostty_mouse_encoder_encode);
+            _terminalScrollViewport = Load<TerminalScrollViewportDelegate>("ghostty_terminal_scroll_viewport", BrowserImports.ghostty_terminal_scroll_viewport);
 
-            _renderStateFree = Load<RenderStateFreeDelegate>("ghostty_render_state_free");
-            _renderStateNew = Load<RenderStateNewDelegate>("ghostty_render_state_new");
-            _renderStateUpdate = Load<RenderStateUpdateDelegate>("ghostty_render_state_update");
-            _renderStateGetHandle = Load<RenderStateGetHandleDelegate>("ghostty_render_state_get");
-            _renderStateGetColor = Load<RenderStateGetColorDelegate>("ghostty_render_state_get");
-            _renderStateColorsGet = Load<RenderStateColorsGetDelegate>(
-                "ghostty_render_state_get"
-            );
-            _renderStateGetU16 = Load<RenderStateGetU16Delegate>("ghostty_render_state_get");
-            _renderStateGetByte = Load<RenderStateGetByteDelegate>("ghostty_render_state_get");
-            _renderStateGetInt = Load<RenderStateGetIntDelegate>("ghostty_render_state_get");
-            _renderStateSetDirty = Load<RenderStateSetDirtyDelegate>("ghostty_render_state_set");
-            _rowIteratorNew = Load<RowIteratorNewDelegate>("ghostty_render_state_row_iterator_new");
-            _rowIteratorFree = Load<RowIteratorFreeDelegate>(
-                "ghostty_render_state_row_iterator_free"
-            );
-            _rowIteratorNext = Load<RowIteratorNextDelegate>(
-                "ghostty_render_state_row_iterator_next"
-            );
-            _rowGetCells = Load<RowGetCellsDelegate>("ghostty_render_state_row_get");
-            _rowGetRaw = Load<RowGetRawDelegate>("ghostty_render_state_row_get");
-            _rowGetWrapContinuation = Load<RowGetBoolDelegate>("ghostty_row_get");
-            _rowCellsNew = Load<RowCellsNewDelegate>("ghostty_render_state_row_cells_new");
-            _rowCellsFree = Load<RowCellsFreeDelegate>("ghostty_render_state_row_cells_free");
-            _rowCellsSelect = Load<RowCellsSelectDelegate>("ghostty_render_state_row_cells_select");
-            _rowCellsGetRaw = Load<RowCellsGetRawDelegate>("ghostty_render_state_row_cells_get");
-            _rowCellsGetStyle = Load<RowCellsGetStyleDelegate>(
-                "ghostty_render_state_row_cells_get"
-            );
-            _rowCellsGetU32 = Load<RowCellsGetU32Delegate>("ghostty_render_state_row_cells_get");
-            _rowCellsGetColor = Load<RowCellsGetColorDelegate>(
-                "ghostty_render_state_row_cells_get"
-            );
-            _rowCellsGetCodepoints = Load<RowCellsGetCodepointsDelegate>(
-                "ghostty_render_state_row_cells_get"
-            );
-            _cellGetWide = Load<CellGetWideDelegate>("ghostty_cell_get");
-            Version = Marshal.PtrToStringUTF8(Load<VersionDelegate>("ghostty_version")()) ?? "";
+            _renderStateFree = Load<RenderStateFreeDelegate>("ghostty_render_state_free", BrowserImports.ghostty_render_state_free);
+            _renderStateNew = Load<RenderStateNewDelegate>("ghostty_render_state_new", BrowserImports.ghostty_render_state_new);
+            _renderStateUpdate = Load<RenderStateUpdateDelegate>("ghostty_render_state_update", BrowserImports.ghostty_render_state_update);
+            _renderStateGetHandle = Load<RenderStateGetHandleDelegate>("ghostty_render_state_get", BrowserImports.ghostty_render_state_get);
+            _renderStateGetColor = Load<RenderStateGetColorDelegate>("ghostty_render_state_get", BrowserImports.ghostty_render_state_get);
+            _renderStateColorsGet = Load<RenderStateColorsGetDelegate>("ghostty_render_state_get", BrowserImports.ghostty_render_state_get);
+            _renderStateGetU16 = Load<RenderStateGetU16Delegate>("ghostty_render_state_get", BrowserImports.ghostty_render_state_get);
+            _renderStateGetByte = Load<RenderStateGetByteDelegate>("ghostty_render_state_get", BrowserImports.ghostty_render_state_get);
+            _renderStateGetInt = Load<RenderStateGetIntDelegate>("ghostty_render_state_get", BrowserImports.ghostty_render_state_get);
+            _renderStateSetDirty = Load<RenderStateSetDirtyDelegate>("ghostty_render_state_set", BrowserImports.ghostty_render_state_set);
+            _rowIteratorNew = Load<RowIteratorNewDelegate>("ghostty_render_state_row_iterator_new", BrowserImports.ghostty_render_state_row_iterator_new);
+            _rowIteratorFree = Load<RowIteratorFreeDelegate>("ghostty_render_state_row_iterator_free", BrowserImports.ghostty_render_state_row_iterator_free);
+            _rowIteratorNext = Load<RowIteratorNextDelegate>("ghostty_render_state_row_iterator_next", BrowserImports.ghostty_render_state_row_iterator_next);
+            _rowGetCells = Load<RowGetCellsDelegate>("ghostty_render_state_row_get", BrowserImports.ghostty_render_state_row_get);
+            _rowGetRaw = Load<RowGetRawDelegate>("ghostty_render_state_row_get", BrowserImports.ghostty_render_state_row_get);
+            _rowGetWrapContinuation = Load<RowGetBoolDelegate>("ghostty_row_get", BrowserImports.ghostty_row_get);
+            _rowCellsNew = Load<RowCellsNewDelegate>("ghostty_render_state_row_cells_new", BrowserImports.ghostty_render_state_row_cells_new);
+            _rowCellsFree = Load<RowCellsFreeDelegate>("ghostty_render_state_row_cells_free", BrowserImports.ghostty_render_state_row_cells_free);
+            _rowCellsSelect = Load<RowCellsSelectDelegate>("ghostty_render_state_row_cells_select", BrowserImports.ghostty_render_state_row_cells_select);
+            _rowCellsGetRaw = Load<RowCellsGetRawDelegate>("ghostty_render_state_row_cells_get", BrowserImports.ghostty_render_state_row_cells_get);
+            _rowCellsGetStyle = Load<RowCellsGetStyleDelegate>("ghostty_render_state_row_cells_get", BrowserImports.ghostty_render_state_row_cells_get);
+            _rowCellsGetU32 = Load<RowCellsGetU32Delegate>("ghostty_render_state_row_cells_get", BrowserImports.ghostty_render_state_row_cells_get);
+            _rowCellsGetColor = Load<RowCellsGetColorDelegate>("ghostty_render_state_row_cells_get", BrowserImports.ghostty_render_state_row_cells_get);
+            _rowCellsGetCodepoints = Load<RowCellsGetCodepointsDelegate>("ghostty_render_state_row_cells_get", BrowserImports.ghostty_render_state_row_cells_get);
+            _cellGetWide = Load<CellGetWideDelegate>("ghostty_cell_get", BrowserImports.ghostty_cell_get);
+            Version = Marshal.PtrToStringUTF8(Load<VersionDelegate>("ghostty_version", BrowserImports.ghostty_version)()) ?? "";
         }
         catch
         {
-            NativeLibrary.Free(_library);
+            FreeLibrary();
             throw;
         }
     }
@@ -484,7 +459,8 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
         out nuint written
     );
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    // Without UnmanagedFunctionPointer: the build for the browser translates every delegate that has it, and refuses this
+    // structure. 64-bit platforms have one C calling convention, so it says nothing there.
     private delegate int TerminalScrollViewportDelegate(
         IntPtr terminal,
         TerminalScrollViewport behavior
@@ -561,17 +537,31 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     /// <summary>The version of the loaded library, for example "1.1.0".</summary>
     public string Version { get; }
 
+    /// <summary>
+    /// The value to give <see cref="TerminalSet"/> for a callback. The caller keeps <paramref name="callback"/> alive while
+    /// a terminal has it. In a browser it is not the address of a function and is of use for <see cref="TerminalSet"/> only.
+    /// </summary>
     public static IntPtr GetCallbackPointer<T>(T callback)
-        where T : Delegate => Marshal.GetFunctionPointerForDelegate(callback);
+        where T : Delegate => OperatingSystem.IsBrowser()
+            ? BrowserCallbacks.Add(callback)
+            : Marshal.GetFunctionPointerForDelegate(callback);
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposeState, 1) == 0)
         {
-            NativeLibrary.Free(_library);
+            FreeLibrary();
         }
 
         GC.SuppressFinalize(this);
+    }
+
+    private void FreeLibrary()
+    {
+        if (_library != IntPtr.Zero)
+        {
+            NativeLibrary.Free(_library);
+        }
     }
 
     /// <summary>Creates a terminal whose scrollback takes at most <see cref="TerminalOptions.MaxScrollback"/> bytes (0: none).</summary>
@@ -594,7 +584,14 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
         return result;
     }
 
-    public void TerminalFree(IntPtr terminal) => _terminalFree(terminal);
+    public void TerminalFree(IntPtr terminal)
+    {
+        _terminalFree(terminal);
+        if (OperatingSystem.IsBrowser())
+        {
+            BrowserCallbacks.Remove(terminal);
+        }
+    }
 
     public int TerminalResize(
         IntPtr terminal,
@@ -605,7 +602,11 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     ) => _terminalResize(terminal, columns, rows, cellWidth, cellHeight);
 
     public int TerminalSet(IntPtr terminal, int option, IntPtr value) =>
-        _terminalSet(terminal, option, value);
+        _terminalSet(
+            terminal,
+            option,
+            OperatingSystem.IsBrowser() ? BrowserCallbacks.Bind(terminal, option, value) : value
+        );
 
     public int KeyEncoderNew(out IntPtr encoder) => _keyEncoderNew(IntPtr.Zero, out encoder);
 
@@ -832,9 +833,15 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     public int CellGetWide(ulong rawCell, out int wide) =>
         _cellGetWide(rawCell, CellDataWide, out wide);
 
-    private T Load<T>(string name)
+    private T Load<T>(string name, T browserImport)
         where T : Delegate
     {
+        // The runtime of a browser has no libraries to look a function up in.
+        if (OperatingSystem.IsBrowser())
+        {
+            return browserImport;
+        }
+
         try
         {
             return Marshal.GetDelegateForFunctionPointer<T>(
@@ -1014,5 +1021,9 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     {
         [FieldOffset(0)]
         public IntPtr Delta;
+
+        /// <summary>The C union starts at a multiple of 8, also where a pointer has 4 bytes.</summary>
+        [FieldOffset(0)]
+        private readonly ulong _alignment;
     }
 }

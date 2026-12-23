@@ -1,0 +1,9 @@
+<Project>
+  <!-- The terminal engine becomes part of the runtime of a browser program. That needs the workload wasm-tools. -->
+  <PropertyGroup>
+    <LibGhosttyBrowserLibrary Condition="'$(LibGhosttyBrowserLibrary)' == ''">$(MSBuildThisFileDirectory)browser-wasm/libghostty-vt.a</LibGhosttyBrowserLibrary>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">
+    <NativeFileReference Include="$(LibGhosttyBrowserLibrary)" />
+  </ItemGroup>
+</Project>

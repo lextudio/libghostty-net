@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- The tests of the terminal in the runtime of a browser, started by Node: scripts/test-browser.sh. Not in the solution, because it needs .NET 11 with the workload wasm-tools. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>LibGhostty.Net.Tests</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+    <!-- The library's project brings the files of every other platform along, some under one name. -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+    <LibGhosttyBrowserLibrary Condition="'$(LibGhosttyBrowserLibrary)' == ''">$(MSBuildProjectDirectory)/../../artifacts/native/browser-wasm/libghostty-vt.a</LibGhosttyBrowserLibrary>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../LibGhostty.Net.Tests/GhosttyNativeLibraryTests.cs;../LibGhostty.Net.Tests/GhosttyTerminalBehaviourTests.cs" />
+    <Using Include="Xunit" />
+    <PackageReference Include="xunit.assert" Version="2.5.3" />
+    <PackageReference Include="xunit.extensibility.core" Version="2.5.3" />
+    <ProjectReference Include="../../src/LibGhostty.Net/LibGhostty.Net.csproj" />
+  </ItemGroup>
+
+  <!-- What the package brings to a program. -->
+  <Import Project="../../src/LibGhostty.Net/buildTransitive/LibGhostty.Net.targets" />
+</Project>

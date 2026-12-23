@@ -11,6 +11,11 @@ public static class GhosttyPtyConnectionFactory
     {
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
+        if (OperatingSystem.IsBrowser())
+        {
+            throw new PlatformNotSupportedException("A browser cannot start processes.");
+        }
+
         return OperatingSystem.IsWindows()
             ? WindowsPtyConnection.StartAsync(options, cancellationToken)
             : UnixPtyConnection.StartAsync(options, cancellationToken);

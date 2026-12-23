@@ -24,8 +24,9 @@ The NuGet package contains the native assets needed by these runtime identifiers
 | `linux-arm64` | Ghostty VT, Unix PTY helper | |
 | `osx-arm64` | Ghostty VT, Unix PTY helper | Minimum macOS deployment target: 11.0. |
 | `android-arm64`, `android-x64` | Ghostty VT, Unix PTY helper | API level 24 or later. An application can only start programs that Android lets it run, such as `/system/bin/sh`. |
+| `browser-wasm` | Ghostty VT | .NET 11 with the workload `wasm-tools`: the engine is linked into the runtime of the program. A browser has no processes, so there is no PTY. |
 
-The managed assembly targets `net10.0`. Native assets are placed in the standard NuGet `runtimes/<rid>/native/` directories and are resolved automatically from the package output directory.
+The managed assembly targets `net10.0`. Native assets are placed in the standard NuGet `runtimes/<rid>/native/` directories and are resolved automatically from the package output directory. For the browser, the package adds the engine to the build of the program (`NativeFileReference`).
 
 ## Installation
 

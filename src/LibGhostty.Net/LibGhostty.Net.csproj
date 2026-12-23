@@ -3,10 +3,10 @@
     <AssemblyName>LibGhostty.Net</AssemblyName>
     <RootNamespace>LibGhostty</RootNamespace>
     <PackageId>LibGhostty.Net</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Title>LibGhostty.Net</Title>
     <Authors>LibGhostty.Net contributors</Authors>
-    <Description>Cross-platform .NET 10 bindings for Ghostty's virtual-terminal engine, with platform-native PTY process hosting and packaged runtime assets for Windows, Linux, macOS, and Android.</Description>
+    <Description>Cross-platform .NET 10 bindings for Ghostty's virtual-terminal engine, with platform-native PTY process hosting and packaged runtime assets for Windows, Linux, macOS, Android, and the browser.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/lextudio/libghostty-net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -76,6 +76,12 @@
     <NativeAsset Include="$(NativeAssetsRoot)/osx-arm64/libmuxer-pty.dylib" Condition="Exists('$(NativeAssetsRoot)/osx-arm64/libmuxer-pty.dylib')">
       <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
     </NativeAsset>
+  </ItemGroup>
+
+  <!-- Not under runtimes/: the build of a program links it (LibGhostty.Net.targets), nothing copies it. -->
+  <ItemGroup Condition="Exists('$(NativeAssetsRoot)/browser-wasm/libghostty-vt.a')">
+    <None Include="$(NativeAssetsRoot)/browser-wasm/libghostty-vt.a" Pack="true" PackagePath="buildTransitive/browser-wasm/" Visible="false" />
+    <None Include="buildTransitive/LibGhostty.Net.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
   <Target Name="ValidateNativeAssetSets" BeforeTargets="Pack">

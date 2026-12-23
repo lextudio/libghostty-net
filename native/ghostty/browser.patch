@@ -1,0 +1,130 @@
+What a libghostty-vt that is linked into a .NET program for the browser needs, applied by scripts/build-ghostty.sh for
+browser-wasm only:
+- memory from the program's malloc, never from memory.grow;
+- no compiler runtime of its own, the program has one;
+- no separate .wasm file, which the build would link without the program's malloc.
+
+diff --git a/build.zig b/build.zig
+index 30aacdf..71e6ba6 100644
+--- a/build.zig
++++ b/build.zig
+@@ -206,7 +206,7 @@ pub fn build(b: *std.Build) !void {
+         );
+     };
+     if (libghostty_vt_shared) |shared| {
+-        if (install_lib_vt) shared.install(b.getInstallStep());
++        if (install_lib_vt and !config.target.result.cpu.arch.isWasm()) shared.install(b.getInstallStep());
+ 
+         const type_schema_test = b.addSystemCommand(&.{"python3"});
+         type_schema_test.addFileArg(b.path("src/terminal/c/types-schema-verify.py"));
+diff --git a/src/build/GhosttyLibVt.zig b/src/build/GhosttyLibVt.zig
+index a4d4797..8e92d04 100644
+--- a/src/build/GhosttyLibVt.zig
++++ b/src/build/GhosttyLibVt.zig
+@@ -278,8 +278,8 @@ fn initLib(
+         // Otherwise, you get undefined symbol errors. This could cause
+         // problems if you're linking multiple static Zig libraries but
+         // we'll cross that bridge when we get to it.
+-        lib.bundle_compiler_rt = true;
+-        lib.bundle_ubsan_rt = true;
++        lib.bundle_compiler_rt = !target.result.cpu.arch.isWasm(); // the program has one
++        lib.bundle_ubsan_rt = !target.result.cpu.arch.isWasm();
+ 
+         // Enable PIC so the static library can be linked into PIE
+         // executables, which is the default on most Linux distributions.
+diff --git a/src/datastruct/wasm_page_pool.zig b/src/datastruct/wasm_page_pool.zig
+index 3e90b8b..c4ed700 100644
+--- a/src/datastruct/wasm_page_pool.zig
++++ b/src/datastruct/wasm_page_pool.zig
+@@ -127,11 +127,12 @@ pub fn WasmPagePool(comptime Item: type) type {
+             // If we have a free item, use it.
+             if (free_list.popFirst()) |node| return @ptrCast(@alignCast(node));
+ 
+-            // Grow linear memory by exactly one item.
+-            const pages = comptime item_size / std.heap.page_size_min;
+-            const page_index = @wasmMemoryGrow(0, pages);
+-            if (page_index == -1) return error.OutOfMemory;
+-            return @ptrFromInt(@as(usize, @intCast(page_index)) * std.heap.page_size_min);
++            // PageList clears every item that it takes on wasm.
++            const memory = @import("../lib/allocator/linked.zig").create(
++                item_size,
++                .fromByteUnits(std.heap.page_size_min),
++            ) orelse return error.OutOfMemory;
++            return @ptrCast(@alignCast(memory));
+         }
+ 
+         pub fn destroy(self: *Self, ptr: ItemPtr) void {
+diff --git b/src/lib/allocator/linked.zig b/src/lib/allocator/linked.zig
+new file mode 100644
+index 0000000..f712246
+--- /dev/null
++++ b/src/lib/allocator/linked.zig
+@@ -0,0 +1,37 @@
++//! Memory for a library that is linked into a program for WebAssembly. That
++//! program's malloc owns the linear memory: it takes everything past its own
++//! end for itself, so memory that this library got by memory.grow would be
++//! handed out a second time.
++
++const std = @import("std");
++const Alignment = std.mem.Alignment;
++
++extern fn aligned_alloc(alignment: usize, len: usize) callconv(.c) ?[*]u8;
++const releaseMemory = @extern(*const fn (?*anyopaque) callconv(.c) void, .{ .name = "free" });
++
++pub const allocator: std.mem.Allocator = .{
++    .ptr = undefined,
++    .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free },
++};
++
++/// Uninitialized memory, or null when there is none left.
++pub fn create(len: usize, alignment: Alignment) ?[*]u8 {
++    const unit = alignment.max(.@"16");
++    return aligned_alloc(unit.toByteUnits(), unit.forward(len));
++}
++
++fn alloc(_: *anyopaque, len: usize, alignment: Alignment, _: usize) ?[*]u8 {
++    return create(len, alignment);
++}
++
++fn resize(_: *anyopaque, memory: []u8, _: Alignment, new_len: usize, _: usize) bool {
++    return new_len <= memory.len;
++}
++
++fn remap(_: *anyopaque, memory: []u8, _: Alignment, new_len: usize, _: usize) ?[*]u8 {
++    return if (new_len <= memory.len) memory.ptr else null;
++}
++
++fn free(_: *anyopaque, memory: []u8, _: Alignment, _: usize) void {
++    releaseMemory(memory.ptr);
++}
+diff --git a/src/lib/allocator.zig b/src/lib/allocator.zig
+index 976d3b0..09b83d0 100644
+--- a/src/lib/allocator.zig
++++ b/src/lib/allocator.zig
+@@ -67,7 +67,7 @@ pub fn default(c_alloc_: ?*const Allocator) std.mem.Allocator {
+     if (comptime builtin.link_libc) return std.heap.c_allocator;
+ 
+     // Wasm
+-    if (comptime builtin.target.cpu.arch.isWasm()) return std.heap.wasm_allocator;
++    if (comptime builtin.target.cpu.arch.isWasm()) return @import("allocator/linked.zig").allocator;
+ 
+     // Freestanding targets don't have a default heap. Using the failing
+     // allocator makes a missing allocator show up as out-of-memory.
+diff --git a/src/lib_vt.zig b/src/lib_vt.zig
+index 2e60d51..769c8e5 100644
+--- a/src/lib_vt.zig
++++ b/src/lib_vt.zig
+@@ -464,6 +464,13 @@ pub const std_options: std.Options = opts: {
+     break :opts options;
+ };
+ 
++/// Where std.heap.page_allocator looks for a replacement.
++pub const os = if (builtin.target.cpu.arch.isWasm()) struct {
++    pub const heap = struct {
++        pub const page_allocator = @import("lib/allocator/linked.zig").allocator;
++    };
++} else struct {};
++
+ /// True for builds where we keep the full std debug machinery (stack
+ /// traces on panic, std.debug.print, etc.). These builds are for
+ /// development, where the roughly 160KB of binary size it costs is

@@ -12,6 +12,7 @@ $required = @{
   'android-x64' = 'libghostty-vt.so', 'libmuxer-pty.so'
 }
 $expected = @(foreach ($rid in $required.Keys) { foreach ($file in $required[$rid]) { "runtimes/$rid/native/$file" } }) +
+  'buildTransitive/LibGhostty.Net.targets', 'buildTransitive/browser-wasm/libghostty-vt.a',
   'THIRD-PARTY-NOTICES/Ghostty/LICENSE', 'THIRD-PARTY-NOTICES/WindowsTerminal/LICENSE', 'THIRD-PARTY-NOTICES/WindowsTerminal/NOTICE.md'
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem

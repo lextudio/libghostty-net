@@ -9,6 +9,7 @@ This document covers building the managed library, native runtime assets, tests,
 - Zig 0.17.0, `curl`, `tar` and `unzip` for libghostty-vt.
 - The Android NDK (`ANDROID_NDK_HOME`) for the Android libraries only.
 - Docker for `just test_linux` only.
+- .NET 11 with the workload `wasm-tools`, and Node, for `just test_browser` only.
 - For the ConPTY host, on Windows: Visual Studio's C++ tools (including ARM64 targets), the Windows SDK, and the submodule: `git submodule update --init --recursive`.
 
 ## Build recipes
@@ -19,32 +20,36 @@ Run commands from the repository root. Native artifacts are written to `artifact
 | --- | --- |
 | `just check` | Build the managed library in Release configuration. |
 | `just test` | Build host native assets and run the managed/native tests for the current host. |
-| `just ghostty <rid>...` | Stage libghostty-vt and the Unix PTY helper for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `android-arm64`, `android-x64`, from any host. |
+| `just ghostty <rid>...` | Stage libghostty-vt and the Unix PTY helper for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `android-arm64`, `android-x64`, `browser-wasm`, from any host. |
 | `just native_windows` | Stage the Windows assets, with the ConPTY host built from `native/windows-terminal`. |
 | `just test_linux` | Build Linux x64 and ARM64 assets and run both Linux test suites in Docker. |
 | `just test_macos` | Build the macOS assets and run the test suite on a macOS host. |
+| `just test_browser` | Build the library for the browser and run the terminal tests in the WebAssembly runtime of .NET, under Node. |
 | `just pack` | Build the managed project and create the NuGet package. |
 | `just publish` | Build the package and publish it with configured NuGet credentials. |
 
 ## libghostty-vt
 
-The library is the Ghostty project's own release, without changes. `scripts/build-ghostty.sh` downloads it from `release.files.ghostty.org` and checks every file against `native/ghostty/SHA256SUMS`:
+The library is the Ghostty project's own release, without changes except for the browser. `scripts/build-ghostty.sh` downloads it from `release.files.ghostty.org` and checks every file against `native/ghostty/SHA256SUMS`:
 
 - Windows: the DLL of the release.
 - Linux (glibc 2.27 or later), macOS (11 or later) and Android (API level 24 or later): the release has no shared library for these, so they are built from its source with the options in the script. No Apple SDK is needed.
 
 Android has its own files because its C library is not glibc: the Linux ones do not load there. They are aligned to memory pages of 16 KB.
 
+The browser gets a static library, `libghostty-vt.a`, that the build of a .NET program links into its runtime. The `.wasm` files of the release cannot be used for that: each is a module with a memory of its own. `native/ghostty/browser.patch` is applied to a copy of the source for this target only. Its main point is memory: Ghostty grows the memory of the module itself, but here the program's `malloc` owns it and would hand the same addresses out again.
+
 ### Take a newer release
 
 1. Replace `SHA256SUMS`, `SHA256SUMS.minisig` and `LICENSE` in `native/ghostty` by those of the new version.
 2. Check the signature with the public key in Ghostty's `PACKAGING-LIBGHOSTTY.md`: `minisign -Vm SHA256SUMS -P RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV`.
 3. Set the Zig version that the release names (`minimum_zig_version` in its `build.zig.zon`) in the script and the workflow.
-4. For a new major version compare the headers in `include/ghostty/vt` with `GhosttyNativeLibrary.cs`: option numbers, structures and the type that an option takes (in its comment only) can change under the same function name, and the call then reads or writes other memory. `GhosttyTerminalBehaviourTests` checks what the terminal does with them.
+4. Build `browser-wasm`. If `browser.patch` no longer applies, make it again, and search the source for new uses of `@wasmMemoryGrow` and `wasm_allocator`: the workflow fails if the library still contains `memory.grow`.
+5. For a new major version compare the headers in `include/ghostty/vt` with `GhosttyNativeLibrary.cs`: option numbers, structures and the type that an option takes (in its comment only) can change under the same function name, and the call then reads or writes other memory. `GhosttyTerminalBehaviourTests` checks what the terminal does with them.
 
 ## Continuous integration
 
-`.github/workflows/native-assets.yml` stages every runtime, tests Linux and Windows on both architectures, and packs. A tag `v<version>` that matches the project's version also publishes to GitHub Packages. Not covered there, so run by hand before a tag: `just test_macos` on a Mac, and the Android files in an application.
+`.github/workflows/native-assets.yml` stages every runtime, tests Linux and Windows on both architectures and the browser, and packs. A tag `v<version>` that matches the project's version also publishes to GitHub Packages. Not covered there, so run by hand before a tag: `just test_macos` on a Mac, and the Android files in an application.
 
 ## Packaging
 
@@ -80,12 +85,15 @@ runtimes/android-arm64/native/
 runtimes/android-x64/native/
  libghostty-vt.so
  libmuxer-pty.so
+buildTransitive/
+ LibGhostty.Net.targets
+ browser-wasm/libghostty-vt.a
 ```
 
 Check the package contents with:
 
 ```sh
-pwsh scripts/check-package.ps1 artifacts/packages/LibGhostty.Net.1.1.0.nupkg
+pwsh scripts/check-package.ps1 artifacts/packages/LibGhostty.Net.1.1.1.nupkg
 ```
 
 The package includes `README.md` as its NuGet package readme. Build instructions remain repository documentation in this file and are not copied into the package readme.

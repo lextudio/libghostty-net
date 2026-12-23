@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Stages libghostty-vt and the Unix PTY helper in artifacts/native/<rid>: build-ghostty.sh <rid>...
 #
-# Every file comes from the official release of libghostty-vt that native/ghostty/SHA256SUMS names, unchanged. That list
+# Every file comes from the official release of libghostty-vt that native/ghostty/SHA256SUMS names, unchanged except for
+# the browser (native/ghostty/browser.patch). That list
 # is the release's own; its signature was checked when it was added (BUILDING.md). Windows: the DLL of the release.
 # Linux, macOS and Android have no shared library there and are built from its source, from any host: Zig brings the
-# system libraries of Linux and macOS, Android needs the NDK (ANDROID_NDK_HOME).
+# system libraries of Linux and macOS, Android needs the NDK (ANDROID_NDK_HOME). The browser gets a static library that
+# the build of a .NET program links into its runtime; the .wasm files of the release are modules of their own.
 # Needs: Zig 0.17.0 (on PATH or in ZIG), curl, tar, unzip.
 set -euo pipefail
 
@@ -60,6 +62,18 @@ android() { # <rid> <architecture>
   build "$1" "$2-linux-android" libghostty-vt.so libmuxer-pty.so "$compiler" --target="$2-linux-android24" -Wl,-z,max-page-size=16384 -s
 }
 
+browser() { # <rid>
+  local source="$work/source-$1"
+  source_tree
+  rm -rf "$source"
+  cp -R "$work/source" "$source"
+  patch -d "$source" -p1 --fuzz=0 < "$root/native/ghostty/browser.patch"
+  # Small, because a page downloads it.
+  (cd "$source" && GIT_CEILING_DIRECTORIES="$work" "$zig" build -Demit-lib-vt -Dtarget=wasm32-freestanding -Doptimize=small \
+    --system "$work/deps" --cache-dir "$work/cache-$1" --prefix "$work/$1" ${jobs:+-j"$jobs"})
+  cp "$work/$1/lib/libghostty-vt.a" "$root/artifacts/native/$1/libghostty-vt.a"
+}
+
 [[ $# -gt 0 ]] || { echo "usage: build-ghostty.sh <rid>..." >&2; exit 2; }
 for rid in "$@"; do
   mkdir -p "$root/artifacts/native/$rid"
@@ -72,6 +86,7 @@ for rid in "$@"; do
     osx-arm64) build "$rid" aarch64-macos.11.0 libghostty-vt.dylib libmuxer-pty.dylib "$zig" cc -target aarch64-macos.11.0 ;;
     android-arm64) android "$rid" aarch64 ;;
     android-x64) android "$rid" x86_64 ;;
+    browser-wasm) browser "$rid" ;;
     *) echo "Unknown runtime: $rid" >&2; exit 2 ;;
   esac
   echo "$rid:"
