@@ -4,186 +4,47 @@ This document covers building the managed library, native runtime assets, tests,
 
 ## Prerequisites
 
-Install the following tools before building:
-
 - .NET 10 SDK.
 - [`just`](https://just.systems/) for the repository build recipes.
-- Git with submodule support.
-- Docker Desktop with the Linux container engine for Linux and macOS cross-builds.
-- Zig 0.15.2 for the Windows Ghostty build.
-- Visual Studio with the C++ workload and Windows SDK for the embedded Windows Terminal build.
-
-Initialize the native submodules after checkout:
-
-```sh
-git submodule update --init --recursive
-```
+- Zig 0.17.0, `curl`, `tar` and `unzip` for libghostty-vt.
+- The Android NDK (`ANDROID_NDK_HOME`) for the Android libraries only.
+- Docker for `just test_linux` only.
+- For the ConPTY host, on Windows: Visual Studio's C++ tools (including ARM64 targets), the Windows SDK, and the submodule: `git submodule update --init --recursive`.
 
 ## Build recipes
 
-Run commands from the repository root. Native artifacts are written to `artifacts/native/<rid>/` and NuGet packages are written to `artifacts/packages/`.
+Run commands from the repository root. Native artifacts are written to `artifacts/native/<rid>/` and NuGet packages to `artifacts/packages/`.
 
 | Command | Purpose |
 | --- | --- |
 | `just check` | Build the managed library in Release configuration. |
 | `just test` | Build host native assets and run the managed/native tests for the current host. |
-| `just native_windows` | Build Ghostty and the Windows Terminal ConPTY assets on Windows. |
+| `just ghostty <rid>...` | Stage libghostty-vt and the Unix PTY helper for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `android-arm64`, `android-x64`, from any host. |
+| `just native_windows` | Stage the Windows assets, with the ConPTY host built from `native/windows-terminal`. |
 | `just test_linux` | Build Linux x64 and ARM64 assets and run both Linux test suites in Docker. |
-| `just ghostty_macos` | Build and validate macOS x64 and ARM64 Ghostty and Unix PTY assets in Docker. |
-| `just test_macos` | Run the macOS test suite on a macOS host. |
-| `just test_macos_arm64` | Build, validate, package, and inspect the macOS ARM64 assets. |
+| `just test_macos` | Build the macOS assets and run the test suite on a macOS host. |
 | `just pack` | Build the managed project and create the NuGet package. |
 | `just publish` | Build the package and publish it with configured NuGet credentials. |
-| `just all` | Run the host test workflow and package the library. |
 
-The canonical package output is:
+## libghostty-vt
 
-```text
-artifacts/packages/LibGhostty.Net.1.0.3.nupkg
-```
+The library is the Ghostty project's own release, without changes. `scripts/build-ghostty.sh` downloads it from `release.files.ghostty.org` and checks every file against `native/ghostty/SHA256SUMS`:
 
-## Windows native build
+- Windows: the DLL of the release.
+- Linux (glibc 2.27 or later), macOS (11 or later) and Android (API level 24 or later): the release has no shared library for these, so they are built from its source with the options in the script. No Apple SDK is needed.
 
-On Windows, build the native assets with:
+Android has its own files because its C library is not glibc: the Linux ones do not load there. They are aligned to memory pages of 16 KB.
 
-```powershell
-just native_windows
-```
+### Take a newer release
 
-This invokes `scripts/build-windows-terminal.cmd` once for each supported Windows architecture and stages the following files under both `artifacts/native/win-x64/` and `artifacts/native/win-arm64/`:
+1. Replace `SHA256SUMS`, `SHA256SUMS.minisig` and `LICENSE` in `native/ghostty` by those of the new version.
+2. Check the signature with the public key in Ghostty's `PACKAGING-LIBGHOSTTY.md`: `minisign -Vm SHA256SUMS -P RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV`.
+3. Set the Zig version that the release names (`minimum_zig_version` in its `build.zig.zon`) in the script and the workflow.
+4. For a new major version compare the headers in `include/ghostty/vt` with `GhosttyNativeLibrary.cs`: option numbers, structures and the type that an option takes (in its comment only) can change under the same function name, and the call then reads or writes other memory. `GhosttyTerminalBehaviourTests` checks what the terminal does with them.
 
-- `ghostty-vt.dll`
-- `conpty.dll`
-- `OpenConsole.exe`
+## Continuous integration
 
-The Windows package supports x64 and ARM64. The Windows Terminal build requires Visual Studio's C++ tools (including ARM64 targets), the Windows SDK, and the terminal repository's generated/build dependencies.
-
-After native assets are available, run the managed tests and package build:
-
-```powershell
-just test
-just pack
-```
-
-## Linux native build
-
-Linux assets are built in Docker so that the native toolchain and runtime environment are reproducible:
-
-```sh
-just ghostty_linux
-```
-
-This produces:
-
-- `artifacts/native/linux-x64/libghostty-vt.so`
-- `artifacts/native/linux-x64/libmuxer-pty.so`
-- `artifacts/native/linux-arm64/libghostty-vt.so`
-- `artifacts/native/linux-arm64/libmuxer-pty.so`
-
-Build and run both Linux test suites with:
-
-```sh
-just test_linux
-```
-
-The Linux ARM64 test suite runs in an ARM64 .NET container. It requires Docker to support the requested platform through its configured builder.
-
-## macOS cross-builds from Windows or Linux
-
-The macOS native assets use [osxcross](https://github.com/tpoechtrager/osxcross). Apple does not provide an unauthenticated direct URL for redistributing SDK archives, so the SDK must be obtained from an Apple developer download and packaged locally under Apple's license terms.
-
-The repository's cross-builds target macOS 11.0 as the minimum deployment version. The validators inspect the resulting Mach-O files and fail if either library has a higher or unknown minimum version.
-
-### 1. Obtain an Apple SDK source package
-
-Use Apple's developer downloads page:
-
-- [Apple developer downloads](https://developer.apple.com/download/all/)
-- [Xcode license agreement](https://www.apple.com/legal/sla/docs/xcode.pdf)
-
-Download either Xcode or the Xcode Command Line Tools. You may need to sign in with an Apple developer account.
-
-### 2. Generate an osxcross SDK archive
-
-The downloaded Xcode package is not the archive consumed by this repository. Use the official osxcross packaging tools to generate an archive named like `MacOSX*.sdk.tar.*`.
-
-The authoritative instructions are in [osxcross README.SDK.md](https://github.com/tpoechtrager/osxcross/blob/master/README.SDK.md).
-
-On macOS, run one of these from the osxcross checkout:
-
-```sh
-./tools/gen_sdk_package.sh
-./tools/gen_sdk_package_tools.sh
-```
-
-On Linux or WSL, use the Xcode `.xip` with:
-
-```sh
-./tools/gen_sdk_package_pbzx.sh /path/to/Xcode.xip
-```
-
-For the Command Line Tools `.dmg`, this repository provides a Dockerized extractor. Docker Desktop must be running:
-
-```powershell
-$clt = Get-ChildItem "$env:USERPROFILE\Downloads\Command_Line_Tools_for_Xcode_*.dmg" |
-    Select-Object -First 1
-if ($null -eq $clt) {
-    throw "Command Line Tools .dmg was not found in Downloads"
-}
-$env:MACOS_CLT_DMG = $clt.FullName
-
-just macos_sdk_setup
-```
-
-The extractor reads the `.dmg` through a read-only Docker mount and writes exactly one `MacOSX*.sdk.tar.*` archive to `artifacts/macos-sdk`. It does not copy the Apple SDK into the Docker image.
-
-### 3. Validate the SDK context
-
-`just macos_sdk_setup` uses `artifacts/macos-sdk` as the default context. The default SDK version is `15.4`:
-
-```powershell
-$env:MACOS_SDK_VERSION = "15.4"
-just macos_sdk_setup
-just macos_sdk_check
-```
-
-To use another context directory, set `MACOS_SDK_CONTEXT` before running the check or build:
-
-```powershell
-$env:MACOS_SDK_CONTEXT = "C:\path\to\osxcross-sdk"
-just macos_sdk_check
-```
-
-The context must contain exactly one `MacOSX*.sdk.tar.*` archive directly inside the directory.
-
-### 4. Build and validate both architectures
-
-Build and validate both macOS architectures with:
-
-```powershell
-just ghostty_macos
-```
-
-That recipe runs both architecture-specific validation paths:
-
-- `build_macos_arm64` and `validate_macos_arm64`
-- `build_macos_x64` and `validate_macos_x64`
-
-Each validator checks Mach-O architecture, the macOS 11.0 deployment floor, Ghostty and PTY ABI exports, a C ABI link probe, and the native output files.
-
-To run the ARM64 package inspection workflow, including a Release build and NuGet pack:
-
-```powershell
-just test_macos_arm64
-```
-
-The macOS native output directories are:
-
-```text
-artifacts/native/osx-arm64/
-```
-
-The x64 and ARM64 macOS libraries must be rebuilt together when changing the Ghostty ABI, the cross compiler, or the deployment target.
+`.github/workflows/native-assets.yml` stages every runtime, tests Linux and Windows on both architectures, and packs. A tag `v<version>` that matches the project's version also publishes to GitHub Packages. Not covered there, so run by hand before a tag: `just test_macos` on a Mac, and the Android files in an application.
 
 ## Packaging
 
@@ -213,12 +74,18 @@ runtimes/linux-arm64/native/
 runtimes/osx-arm64/native/
  libghostty-vt.dylib
  libmuxer-pty.dylib
+runtimes/android-arm64/native/
+ libghostty-vt.so
+ libmuxer-pty.so
+runtimes/android-x64/native/
+ libghostty-vt.so
+ libmuxer-pty.so
 ```
 
-Inspect the package contents with:
+Check the package contents with:
 
 ```sh
-unzip -l artifacts/packages/LibGhostty.Net.1.0.3.nupkg
+pwsh scripts/check-package.ps1 artifacts/packages/LibGhostty.Net.1.1.0.nupkg
 ```
 
 The package includes `README.md` as its NuGet package readme. Build instructions remain repository documentation in this file and are not copied into the package readme.
@@ -261,11 +128,4 @@ just check
 just pack
 ```
 
-For macOS cross-builds, also run:
-
-```sh
-just ghostty_macos
-just test_macos_arm64
-```
-
-The native validation scripts are designed to fail fast on missing files, wrong architecture, missing ABI exports, invalid deployment versions, failed C ABI linking, or missing package entries.
+On a Mac, also run `just test_macos`.

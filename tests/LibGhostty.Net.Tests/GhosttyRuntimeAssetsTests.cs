@@ -5,19 +5,22 @@ namespace LibGhostty.Net.Tests;
 public sealed class GhosttyRuntimeAssetsTests
 {
 	[Theory]
-	[InlineData(true, false, false, System.Runtime.InteropServices.Architecture.X64, "win-x64")]
-	[InlineData(true, false, false, System.Runtime.InteropServices.Architecture.Arm64, "win-arm64")]
-	[InlineData(false, true, false, System.Runtime.InteropServices.Architecture.Arm64, "linux-arm64")]
-	[InlineData(false, false, true, System.Runtime.InteropServices.Architecture.Arm64, "osx-arm64")]
+	[InlineData(true, false, false, false, System.Runtime.InteropServices.Architecture.X64, "win-x64")]
+	[InlineData(true, false, false, false, System.Runtime.InteropServices.Architecture.Arm64, "win-arm64")]
+	[InlineData(false, true, false, false, System.Runtime.InteropServices.Architecture.Arm64, "linux-arm64")]
+	[InlineData(false, false, true, false, System.Runtime.InteropServices.Architecture.Arm64, "osx-arm64")]
+	[InlineData(false, false, false, true, System.Runtime.InteropServices.Architecture.Arm64, "android-arm64")]
+	[InlineData(false, false, false, true, System.Runtime.InteropServices.Architecture.X64, "android-x64")]
 	public void RuntimeIdentifierUsesTheOperatingSystemAndProcessArchitecture(
 		bool isWindows,
 		bool isLinux,
 		bool isMacOS,
+		bool isAndroid,
 		System.Runtime.InteropServices.Architecture architecture,
 		string expected
 	)
 	{
-		Assert.Equal(expected, GhosttyRuntimeAssets.ResolveRuntimeIdentifier(isWindows, isLinux, isMacOS, architecture));
+		Assert.Equal(expected, GhosttyRuntimeAssets.ResolveRuntimeIdentifier(isWindows, isLinux, isMacOS, isAndroid, architecture));
 	}
 
     [Fact]

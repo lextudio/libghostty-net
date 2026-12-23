@@ -6,23 +6,27 @@ using System.Threading;
 namespace LibGhostty;
 
 /// <summary>
-/// Managed ABI bindings for the Ghostty VT release library.
+/// Managed ABI bindings for libghostty-vt 1.x, the terminal library that the Ghostty project releases. The numbers
+/// and structures here are those of its public headers (include/ghostty/vt).
 /// </summary>
 public sealed unsafe class GhosttyNativeLibrary : IDisposable
 {
     public const int Success = 0;
-    public const int TerminalOptionUserdata = 0;
-    public const int TerminalOptionWritePty = 1;
-    public const int TerminalOptionTitleChanged = 5;
-    public const int TerminalOptionSize = 6;
-    public const int TerminalOptionDeviceAttributes = 8;
+    public const int TerminalOptionUserdata = 1;
+    public const int TerminalOptionWritePty = 2;
+    public const int TerminalOptionBell = 3;
+    public const int TerminalOptionTitleChanged = 6;
+    public const int TerminalOptionSize = 7;
+    public const int TerminalOptionDeviceAttributes = 9;
     public const int TerminalDataWidthPixels = 16;
     public const int TerminalDataHeightPixels = 17;
-    public const int TerminalOptionColorForeground = 11;
-    public const int TerminalOptionColorBackground = 12;
+    public const int TerminalOptionColorForeground = 12;
+    public const int TerminalOptionColorBackground = 13;
+    public const int TerminalOptionColorPalette = 15;
+    public const int TerminalOptionScrollbackMaxBytes = 28;
     public const int KeyActionPress = 1;
-    public const int KeyEncoderOptionAltEscPrefix = 3;
-    public const int KeyEncoderOptionMacosOptionAsAlt = 6;
+    public const int KeyEncoderOptionAltEscPrefix = 4;
+    public const int KeyEncoderOptionMacosOptionAsAlt = 7;
     public const int OptionAsAltTrue = 1;
     public const int PasteSuccess = 0;
     public const int RowDataWrapContinuation = 2;
@@ -100,8 +104,8 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     public const int MouseButtonMiddle = 3;
     public const int MouseButtonFour = 4;
     public const int MouseButtonFive = 5;
-    public const int MouseEncoderOptionSize = 2;
-    public const int MouseEncoderOptionAnyButtonPressed = 3;
+    public const int MouseEncoderOptionSize = 3;
+    public const int MouseEncoderOptionAnyButtonPressed = 4;
     public const int OutOfSpace = -3;
     public const int ScrollViewportTop = 0;
     public const int ScrollViewportBottom = 1;
@@ -117,7 +121,8 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     public const int RenderStateDataCursorViewportHasValue = 14;
     public const int RenderStateDataCursorViewportX = 15;
     public const int RenderStateDataCursorViewportY = 16;
-    public const int RenderStateOptionDirty = 0;
+    public const int RenderStateDataColors = 19;
+    public const int RenderStateOptionDirty = 1;
     public const int RenderStateRowDataCells = 3;
     public const int RenderStateRowCellsDataRaw = 1;
     public const int RenderStateRowCellsDataGraphemesLength = 3;
@@ -186,7 +191,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private readonly RowCellsGetU32Delegate _rowCellsGetU32;
     private readonly RowCellsGetStyleDelegate _rowCellsGetStyle;
     private readonly RowCellsGetColorDelegate _rowCellsGetColor;
-    private readonly RowCellsGetBufferDelegate _rowCellsGetBuffer;
+    private readonly RowCellsGetCodepointsDelegate _rowCellsGetCodepoints;
     private readonly CellGetWideDelegate _cellGetWide;
     private int _disposeState;
 
@@ -213,7 +218,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
             _keyEncoderNew = Load<KeyEncoderNewDelegate>("ghostty_key_encoder_new");
             _keyEncoderFree = Load<KeyEncoderFreeDelegate>("ghostty_key_encoder_free");
             _keyEncoderSetFromTerminal = Load<KeyEncoderSetFromTerminalDelegate>(
-                "ghostty_key_encoder_setopt_from_terminal"
+                "ghostty_key_encoder_set_from_terminal"
             );
             _keyEncoderEncode = Load<KeyEncoderEncodeDelegate>("ghostty_key_encoder_encode");
             _keyEventNew = Load<KeyEventNewDelegate>("ghostty_key_event_new");
@@ -247,10 +252,10 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
             _mouseEncoderNew = Load<MouseEncoderNewDelegate>("ghostty_mouse_encoder_new");
             _mouseEncoderFree = Load<MouseEncoderFreeDelegate>("ghostty_mouse_encoder_free");
             _mouseEncoderSetOption = Load<MouseEncoderSetOptionDelegate>(
-                "ghostty_mouse_encoder_setopt"
+                "ghostty_mouse_encoder_set"
             );
             _mouseEncoderSetFromTerminal = Load<MouseEncoderSetFromTerminalDelegate>(
-                "ghostty_mouse_encoder_setopt_from_terminal"
+                "ghostty_mouse_encoder_set_from_terminal"
             );
             _mouseEncoderEncode = Load<MouseEncoderEncodeDelegate>("ghostty_mouse_encoder_encode");
             _terminalScrollViewport = Load<TerminalScrollViewportDelegate>(
@@ -263,7 +268,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
             _renderStateGetHandle = Load<RenderStateGetHandleDelegate>("ghostty_render_state_get");
             _renderStateGetColor = Load<RenderStateGetColorDelegate>("ghostty_render_state_get");
             _renderStateColorsGet = Load<RenderStateColorsGetDelegate>(
-                "ghostty_render_state_colors_get"
+                "ghostty_render_state_get"
             );
             _renderStateGetU16 = Load<RenderStateGetU16Delegate>("ghostty_render_state_get");
             _renderStateGetByte = Load<RenderStateGetByteDelegate>("ghostty_render_state_get");
@@ -290,10 +295,11 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
             _rowCellsGetColor = Load<RowCellsGetColorDelegate>(
                 "ghostty_render_state_row_cells_get"
             );
-            _rowCellsGetBuffer = Load<RowCellsGetBufferDelegate>(
+            _rowCellsGetCodepoints = Load<RowCellsGetCodepointsDelegate>(
                 "ghostty_render_state_row_cells_get"
             );
             _cellGetWide = Load<CellGetWideDelegate>("ghostty_cell_get");
+            Version = Marshal.PtrToStringUTF8(Load<VersionDelegate>("ghostty_version")()) ?? "";
         }
         catch
         {
@@ -324,6 +330,9 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     );
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr VersionDelegate();
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void TerminalFreeDelegate(IntPtr terminal);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -339,7 +348,8 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate int TerminalNewDelegate(
         IntPtr allocator,
         out IntPtr terminal,
-        TerminalOptions options
+        ushort columns,
+        ushort rows
     );
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -384,7 +394,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate void KeyEncoderFreeDelegate(IntPtr encoder);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEncoderSetFromTerminalDelegate(IntPtr encoder, IntPtr terminal);
+    private delegate int KeyEncoderSetFromTerminalDelegate(IntPtr encoder, IntPtr terminal);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int KeyEncoderEncodeDelegate(
@@ -402,22 +412,22 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate void KeyEventFreeDelegate(IntPtr eventHandle);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEventSetActionDelegate(IntPtr eventHandle, int action);
+    private delegate int KeyEventSetActionDelegate(IntPtr eventHandle, int action);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEventSetKeyDelegate(IntPtr eventHandle, int key);
+    private delegate int KeyEventSetKeyDelegate(IntPtr eventHandle, int key);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEventSetModsDelegate(IntPtr eventHandle, ushort modifiers);
+    private delegate int KeyEventSetModsDelegate(IntPtr eventHandle, ushort modifiers);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEventSetConsumedModsDelegate(IntPtr eventHandle, ushort modifiers);
+    private delegate int KeyEventSetConsumedModsDelegate(IntPtr eventHandle, ushort modifiers);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEventSetUtf8Delegate(IntPtr eventHandle, IntPtr utf8, nuint length);
+    private delegate int KeyEventSetUtf8Delegate(IntPtr eventHandle, NativeString utf8);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void KeyEventSetUnshiftedCodepointDelegate(IntPtr eventHandle, uint codepoint);
+    private delegate int KeyEventSetUnshiftedCodepointDelegate(IntPtr eventHandle, uint codepoint);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int PasteEncodeDelegate(
@@ -436,19 +446,19 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate void MouseEventFreeDelegate(IntPtr eventHandle);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEventSetActionDelegate(IntPtr eventHandle, int action);
+    private delegate int MouseEventSetActionDelegate(IntPtr eventHandle, int action);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEventClearButtonDelegate(IntPtr eventHandle);
+    private delegate int MouseEventClearButtonDelegate(IntPtr eventHandle);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEventSetButtonDelegate(IntPtr eventHandle, int button);
+    private delegate int MouseEventSetButtonDelegate(IntPtr eventHandle, int button);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEventSetModsDelegate(IntPtr eventHandle, ushort modifiers);
+    private delegate int MouseEventSetModsDelegate(IntPtr eventHandle, ushort modifiers);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEventSetPositionDelegate(
+    private delegate int MouseEventSetPositionDelegate(
         IntPtr eventHandle,
         NativeMousePosition position
     );
@@ -460,10 +470,10 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate void MouseEncoderFreeDelegate(IntPtr encoder);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEncoderSetOptionDelegate(IntPtr encoder, int option, IntPtr value);
+    private delegate int MouseEncoderSetOptionDelegate(IntPtr encoder, int option, IntPtr value);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void MouseEncoderSetFromTerminalDelegate(IntPtr encoder, IntPtr terminal);
+    private delegate int MouseEncoderSetFromTerminalDelegate(IntPtr encoder, IntPtr terminal);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int MouseEncoderEncodeDelegate(
@@ -475,7 +485,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     );
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void TerminalScrollViewportDelegate(
+    private delegate int TerminalScrollViewportDelegate(
         IntPtr terminal,
         TerminalScrollViewport behavior
     );
@@ -493,7 +503,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate int RenderStateGetColorDelegate(IntPtr state, int data, out NativeColor color);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int RenderStateColorsGetDelegate(IntPtr state, IntPtr colors);
+    private delegate int RenderStateColorsGetDelegate(IntPtr state, int data, IntPtr colors);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int RenderStateGetU16Delegate(IntPtr state, int data, out ushort value);
@@ -538,15 +548,18 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     private delegate int RowCellsGetColorDelegate(IntPtr cells, int data, out NativeColor color);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int RowCellsGetStyleDelegate(IntPtr cells, int data, ref NativeStyle style);
+    private delegate int RowCellsGetStyleDelegate(IntPtr cells, int data, out NativeStyle style);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int RowCellsGetBufferDelegate(IntPtr cells, int data, IntPtr buffer);
+    private delegate int RowCellsGetCodepointsDelegate(IntPtr cells, int data, ref NativeCodepointBuffer buffer);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CellGetWideDelegate(ulong cell, int data, out int wide);
 
     public string LibraryPath { get; }
+
+    /// <summary>The version of the loaded library, for example "1.1.0".</summary>
+    public string Version { get; }
 
     public static IntPtr GetCallbackPointer<T>(T callback)
         where T : Delegate => Marshal.GetFunctionPointerForDelegate(callback);
@@ -561,8 +574,25 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    public int TerminalNew(TerminalOptions options, out IntPtr terminal) =>
-        _terminalNew(IntPtr.Zero, out terminal, options);
+    /// <summary>Creates a terminal whose scrollback takes at most <see cref="TerminalOptions.MaxScrollback"/> bytes (0: none).</summary>
+    public int TerminalNew(TerminalOptions options, out IntPtr terminal)
+    {
+        var result = _terminalNew(IntPtr.Zero, out terminal, options.Columns, options.Rows);
+        if (result != Success)
+        {
+            return result;
+        }
+
+        var maxScrollback = options.MaxScrollback;
+        result = _terminalSet(terminal, TerminalOptionScrollbackMaxBytes, (IntPtr)(&maxScrollback));
+        if (result != Success)
+        {
+            _terminalFree(terminal);
+            terminal = IntPtr.Zero;
+        }
+
+        return result;
+    }
 
     public void TerminalFree(IntPtr terminal) => _terminalFree(terminal);
 
@@ -608,7 +638,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
         _keyEventSetConsumedMods(eventHandle, modifiers);
 
     public void KeyEventSetUtf8(IntPtr eventHandle, IntPtr utf8, nuint length) =>
-        _keyEventSetUtf8(eventHandle, utf8, length);
+        _keyEventSetUtf8(eventHandle, new NativeString { Pointer = utf8, Length = length });
 
     public void KeyEventSetUnshiftedCodepoint(IntPtr eventHandle, uint codepoint) =>
         _keyEventSetUnshiftedCodepoint(eventHandle, codepoint);
@@ -702,11 +732,8 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     public int RenderStateUpdate(IntPtr state, IntPtr terminal) =>
         _renderStateUpdate(state, terminal);
 
-    public int RowCellsGetStyle(IntPtr cells, out NativeStyle style)
-    {
-        style = new NativeStyle { Size = (nuint)sizeof(NativeStyle) };
-        return _rowCellsGetStyle(cells, RowCellsDataStyle, ref style);
-    }
+    public int RowCellsGetStyle(IntPtr cells, out NativeStyle style) =>
+        _rowCellsGetStyle(cells, RowCellsDataStyle, out style);
 
     public int RenderStateGetHandle(IntPtr state, int data, ref IntPtr handle) =>
         _renderStateGetHandle(state, data, ref handle);
@@ -727,7 +754,7 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
 
         NativeRenderStateColors* pointer = stackalloc NativeRenderStateColors[1];
         *pointer = new NativeRenderStateColors { Size = (nuint)sizeof(NativeRenderStateColors) };
-        var result = _renderStateColorsGet(state, (IntPtr)pointer);
+        var result = _renderStateColorsGet(state, RenderStateDataColors, (IntPtr)pointer);
         if (result == Success)
         {
             for (var index = 0; index < RenderStatePaletteLength; index++)
@@ -787,8 +814,20 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     public int RowCellsGetColor(IntPtr cells, int data, out NativeColor color) =>
         _rowCellsGetColor(cells, data, out color);
 
-    public int RowCellsGetBuffer(IntPtr cells, int data, IntPtr buffer) =>
-        _rowCellsGetBuffer(cells, data, buffer);
+    /// <summary>
+    /// Copies the code points of the selected cell, the base one first. <paramref name="length"/> is how many the cell has:
+    /// 0 without text, and more than fit in <paramref name="codepoints"/> with the result <see cref="OutOfSpace"/>.
+    /// </summary>
+    public int RowCellsGetGraphemes(IntPtr cells, Span<uint> codepoints, out int length)
+    {
+        fixed (uint* pointer = codepoints)
+        {
+            var buffer = new NativeCodepointBuffer { Pointer = (IntPtr)pointer, Capacity = (nuint)codepoints.Length };
+            var result = _rowCellsGetCodepoints(cells, RenderStateRowCellsDataGraphemesBuffer, ref buffer);
+            length = (int)buffer.Length;
+            return result;
+        }
+    }
 
     public int CellGetWide(ulong rawCell, out int wide) =>
         _cellGetWide(rawCell, CellDataWide, out wide);
@@ -828,6 +867,14 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct NativeCodepointBuffer
+    {
+        public IntPtr Pointer;
+        public nuint Capacity;
+        public nuint Length;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeRenderStateColors
     {
         public nuint Size;
@@ -838,60 +885,39 @@ public sealed unsafe class GhosttyNativeLibrary : IDisposable
         public fixed byte Palette[768];
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 72)]
+    /// <summary>GhosttyStyle: three colours of four bytes and a set of 16 bits.</summary>
+    [StructLayout(LayoutKind.Sequential)]
     public struct NativeStyle
     {
-        [FieldOffset(0)]
-        public nuint Size;
-
-        [FieldOffset(8)]
         public NativeStyleColor Foreground;
-
-        [FieldOffset(24)]
         public NativeStyleColor Background;
-
-        [FieldOffset(40)]
         public NativeStyleColor UnderlineColor;
+        public ushort Flags;
+        private readonly ushort _reserved;
 
-        [FieldOffset(56)]
-        public byte Bold;
+        public readonly byte Bold => Flag(0);
+        public readonly byte Italic => Flag(1);
+        public readonly byte Faint => Flag(2);
+        public readonly byte Blink => Flag(3);
+        public readonly byte Inverse => Flag(4);
+        public readonly byte Invisible => Flag(5);
+        public readonly byte Strikethrough => Flag(6);
+        public readonly byte Overline => Flag(7);
 
-        [FieldOffset(57)]
-        public byte Italic;
+        /// <summary>The kind of underline (GhosttySgrUnderline), 0 for none.</summary>
+        public readonly int Underline => (Flags >> 8) & 7;
 
-        [FieldOffset(58)]
-        public byte Faint;
-
-        [FieldOffset(59)]
-        public byte Blink;
-
-        [FieldOffset(60)]
-        public byte Inverse;
-
-        [FieldOffset(61)]
-        public byte Invisible;
-
-        [FieldOffset(62)]
-        public byte Strikethrough;
-
-        [FieldOffset(63)]
-        public byte Overline;
-
-        [FieldOffset(64)]
-        public int Underline;
+        private readonly byte Flag(int bit) => (byte)((Flags >> bit) & 1);
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    [StructLayout(LayoutKind.Sequential)]
     public struct NativeStyleColor
     {
-        [FieldOffset(0)]
-        public int Tag;
-
-        [FieldOffset(8)]
+        public byte Tag;
         public NativeStyleColorValue Value;
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 8)]
+    [StructLayout(LayoutKind.Explicit, Size = 3)]
     public struct NativeStyleColorValue
     {
         [FieldOffset(0)]

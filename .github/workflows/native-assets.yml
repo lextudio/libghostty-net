@@ -1,0 +1,144 @@
+name: Native assets
+
+# One Linux machine builds or downloads libghostty-vt for every platform (scripts/build-ghostty.sh), a Windows one builds
+# the ConPTY host, the machines of each platform run the tests, and the package is made of what they tested.
+# macOS is built here and tested by hand (BUILDING.md): the macOS runners are scarce.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'Justfile'
+      - 'scripts/**'
+      - 'src/LibGhostty.Net/**'
+      - 'tests/LibGhostty.Net.Tests/**'
+      - 'native/**'
+      - '.github/workflows/native-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ghostty:
+    name: libghostty-vt for every platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Build
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          scripts/build-ghostty.sh win-x64 win-arm64 linux-x64 linux-arm64 osx-arm64 android-arm64 android-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-ghostty
+          path: artifacts/native
+          if-no-files-found: error
+          retention-days: 7
+
+  conpty:
+    name: ConPTY host for Windows
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Take the x64 host from the 1.0.2 package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/native/win-x64 | Out-Null
+          $package = Join-Path $PWD 'artifacts/LibGhostty.Net.1.0.2.zip'
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/libghostty.net/1.0.2/libghostty.net.1.0.2.nupkg' -OutFile $package
+          Expand-Archive -LiteralPath $package -DestinationPath artifacts/LibGhostty.Net.1.0.2
+          foreach ($file in 'conpty.dll', 'OpenConsole.exe') {
+            Copy-Item "artifacts/LibGhostty.Net.1.0.2/runtimes/win-x64/native/$file" artifacts/native/win-x64 -ErrorAction Stop
+          }
+      - name: Build the ARM64 host
+        shell: pwsh
+        run: |
+          cmd /d /s /c scripts\build-windows-terminal.cmd arm64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-conpty
+          path: |
+            artifacts/native/*/conpty.dll
+            artifacts/native/*/OpenConsole.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    name: Test ${{ matrix.rid }}
+    needs: [ghostty, conpty]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, runner: ubuntu-latest, architecture: x64 }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm, architecture: arm64 }
+          - { rid: win-x64, runner: windows-latest, architecture: x64 }
+          - { rid: win-arm64, runner: windows-11-arm, architecture: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+          architecture: ${{ matrix.architecture }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: artifacts/native
+      - run: dotnet test tests/LibGhostty.Net.Tests/LibGhostty.Net.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+        env:
+          LIBGHOSTTY_NATIVE_DIR: ${{ github.workspace }}/artifacts/native/${{ matrix.rid }}
+
+  pack:
+    name: Package
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true # the licence and notices of Windows Terminal
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: artifacts/native
+      - name: Pack and check the content
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content src/LibGhostty.Net/LibGhostty.Net.csproj
+          $projectVersion = $project.Project.PropertyGroup.Version | Select-Object -First 1
+          $tagVersion = '${{ github.ref_name }}'.TrimStart('v')
+          if ('${{ github.ref_type }}' -eq 'tag' -and $tagVersion -ne $projectVersion) {
+            throw "Tag version $tagVersion does not match project version $projectVersion."
+          }
+          $version = if ('${{ github.ref_type }}' -eq 'tag') { $projectVersion } else { "$projectVersion-ci.${{ github.run_number }}" }
+          dotnet pack src/LibGhostty.Net/LibGhostty.Net.csproj --configuration Release --output artifacts/packages -p:Version=$version --verbosity minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/check-package.ps1 "artifacts/packages/LibGhostty.Net.$version.nupkg"
+          "PACKAGE_PATH=artifacts/packages/LibGhostty.Net.$version.nupkg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Publish the release package to GitHub Packages
+        if: github.ref_type == 'tag'
+        run: dotnet nuget push "$PACKAGE_PATH" --source 'https://nuget.pkg.github.com/lextudio/index.json' --api-key '${{ secrets.GITHUB_TOKEN }}' --skip-duplicate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LibGhostty.Net
+          path: artifacts/packages/LibGhostty.Net.*.nupkg

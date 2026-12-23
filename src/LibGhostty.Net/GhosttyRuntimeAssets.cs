@@ -144,6 +144,7 @@ public static class GhosttyRuntimeAssets
         OperatingSystem.IsWindows(),
         OperatingSystem.IsLinux(),
         OperatingSystem.IsMacOS(),
+        OperatingSystem.IsAndroid(),
         RuntimeInformation.ProcessArchitecture
     );
 
@@ -151,6 +152,7 @@ public static class GhosttyRuntimeAssets
         bool isWindows,
         bool isLinux,
         bool isMacOS,
+        bool isAndroid,
         Architecture processArchitecture
     )
     {
@@ -166,6 +168,12 @@ public static class GhosttyRuntimeAssets
         if (isWindows)
         {
             return $"win-{architecture}";
+        }
+
+        // Its libraries link against bionic; the ones for Linux need glibc and do not load.
+        if (isAndroid)
+        {
+            return $"android-{architecture}";
         }
 
         if (isLinux)

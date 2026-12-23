@@ -4,7 +4,9 @@
 
 #if defined(__APPLE__)
 #include <sys/ioctl.h>
-#include <util.h>
+#include <termios.h>
+/* As in <util.h>, which only the Apple SDK has: Zig builds this file without one. */
+int forkpty(int *master, char *name, struct termios *terminal, struct winsize *size);
 #else
 #include <pty.h>
 #include <sys/ioctl.h>

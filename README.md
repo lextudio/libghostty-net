@@ -3,7 +3,7 @@
 [![NuGet version](https://img.shields.io/nuget/v/LibGhostty.Net?logo=nuget)](https://www.nuget.org/packages/LibGhostty.Net/)
 [![NuGet downloads](https://img.shields.io/nuget/dt/LibGhostty.Net?logo=nuget)](https://www.nuget.org/packages/LibGhostty.Net/)
 
-LibGhostty.Net is a cross-platform .NET 10 library for building terminal experiences on top of [Ghostty](https://ghostty.org/)'s virtual-terminal engine.
+LibGhostty.Net is a cross-platform .NET 10 library for building terminal experiences on top of [Ghostty](https://ghostty.org/)'s virtual-terminal engine. The engine is libghostty-vt 1.1.0, as released by the Ghostty project.
 
 It provides two related layers:
 
@@ -23,6 +23,7 @@ The NuGet package contains the native assets needed by these runtime identifiers
 | `linux-x64` | Ghostty VT, Unix PTY helper | |
 | `linux-arm64` | Ghostty VT, Unix PTY helper | |
 | `osx-arm64` | Ghostty VT, Unix PTY helper | Minimum macOS deployment target: 11.0. |
+| `android-arm64`, `android-x64` | Ghostty VT, Unix PTY helper | API level 24 or later. An application can only start programs that Android lets it run, such as `/system/bin/sh`. |
 
 The managed assembly targets `net10.0`. Native assets are placed in the standard NuGet `runtimes/<rid>/native/` directories and are resolved automatically from the package output directory.
 
@@ -54,7 +55,7 @@ The package includes the managed API and the native runtime assets; applications
 
 `GhosttyPtyConnectionFactory` selects the platform implementation at runtime:
 
-- Linux and macOS use the bundled Unix PTY helper.
+- Linux, macOS and Android use the bundled Unix PTY helper.
 - Windows uses the bundled ConPTY and Windows Terminal assets.
 
 ```csharp
@@ -161,7 +162,7 @@ For local native development, set `LIBGHOSTTY_NATIVE_DIR` to a directory contain
 
 ## Building from source
 
-Build and native asset instructions, including the macOS SDK workflow, are maintained in [BUILDING.md](BUILDING.md).
+Build and native asset instructions are maintained in [BUILDING.md](BUILDING.md).
 
 ## Native components and licensing
 
