@@ -46,7 +46,8 @@ windows() { # <rid> <architecture in the file name>
 
 ios() { # <rid>
   fetch "ghostty-vt-$version.xcframework.zip"
-  unzip -o -q -j "$work/download/ghostty-vt-$version.xcframework.zip" '*/ios-arm64/libghostty-vt.a' -d "$root/artifacts/native/$1"
+  # The folder of a platform has one library, whose name comes from the steps of Ghostty's build.
+  unzip -p "$work/download/ghostty-vt-$version.xcframework.zip" '*/ios-arm64/*.a' > "$root/artifacts/native/$1/libghostty-vt.a"
 }
 
 build() { # <rid> <Zig target> <library file> <PTY helper file> <compiler of the helper>...
