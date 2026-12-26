@@ -60,6 +60,6 @@
       ghostty_terminal_set;
       ghostty_terminal_vt_write;
       ghostty_version" />
-    <ReferenceNativeSymbol Include="@(LibGhosttyFunction)" SymbolType="Function" SymbolMode="Default" />
+    <ReferenceNativeSymbol Include="@(LibGhosttyFunction)" SymbolType="Function" />
   </ItemGroup>
 </Project>
