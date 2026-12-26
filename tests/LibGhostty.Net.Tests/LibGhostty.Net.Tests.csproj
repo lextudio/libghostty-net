@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\LibGhostty.Net\LibGhostty.Net.csproj" />
   </ItemGroup>
 
+  <!-- For the test that compares them. -->
+  <ItemGroup>
+    <None Include="../../src/LibGhostty.Net/GhosttyNativeLibrary.cs;../../src/LibGhostty.Net/buildTransitive/LibGhostty.Net.targets" LinkBase="source" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using LibGhostty;
@@ -30,17 +29,15 @@ public sealed class GhosttyRuntimeAssetsTests
     [Fact]
     public void TheTargetsNameEveryFunctionThatTheLibraryLoads()
     {
-        var source = Path.Combine(TestFolder(), "..", "..", "src", "LibGhostty.Net");
+        var source = Path.Combine(AppContext.BaseDirectory, "source");
         var loaded = Regex.Matches(File.ReadAllText(Path.Combine(source, "GhosttyNativeLibrary.cs")), "\\bLoad<\\w+>\\(\\s*\"(\\w+)\"")
             .Select(match => match.Groups[1].Value).Distinct().Order();
-        var named = XDocument.Load(Path.Combine(source, "buildTransitive", "LibGhostty.Net.targets"))
+        var named = XDocument.Load(Path.Combine(source, "LibGhostty.Net.targets"))
             .Descendants("LibGhosttyFunction").Single().Attribute("Include")!.Value
             .Split(';', StringSplitOptions.TrimEntries).Order();
 
         Assert.Equal(loaded, named);
     }
-
-    private static string TestFolder([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
 
     [Fact]
     public void ExplicitGhosttyPathIsNormalizedAndReturned()
