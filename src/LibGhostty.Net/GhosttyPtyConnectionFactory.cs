@@ -16,6 +16,11 @@ public static class GhosttyPtyConnectionFactory
             throw new PlatformNotSupportedException("A browser cannot start processes.");
         }
 
+        if (OperatingSystem.IsIOS())
+        {
+            throw new PlatformNotSupportedException("An iOS application cannot start processes.");
+        }
+
         return OperatingSystem.IsWindows()
             ? WindowsPtyConnection.StartAsync(options, cancellationToken)
             : UnixPtyConnection.StartAsync(options, cancellationToken);

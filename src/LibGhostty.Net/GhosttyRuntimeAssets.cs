@@ -8,7 +8,7 @@ public static class GhosttyRuntimeAssets
     private const string NativeDirectoryEnvironmentVariable = "LIBGHOSTTY_NATIVE_DIR";
 
     /// <summary>Gets the current process runtime identifier supported by the package.</summary>
-    public static string RuntimeIdentifier => OperatingSystem.IsBrowser() ? "browser-wasm" : ResolveRuntimeIdentifier();
+    public static string RuntimeIdentifier => OperatingSystem.IsBrowser() ? "browser-wasm" : OperatingSystem.IsIOS() ? "ios-arm64" : ResolveRuntimeIdentifier();
 
     /// <summary>Gets the Ghostty dynamic library filename for the current operating system.</summary>
     public static string GhosttyLibraryFileName =>
@@ -20,10 +20,10 @@ public static class GhosttyRuntimeAssets
     public static string PtyHelperFileName =>
         OperatingSystem.IsMacOS() ? "libmuxer-pty.dylib" : "libmuxer-pty.so";
 
-    /// <summary>Finds the packaged or explicitly staged Ghostty library. In a browser it is part of the runtime and has a name only.</summary>
+    /// <summary>Finds the packaged or explicitly staged Ghostty library. In a browser it is part of the runtime, on iOS of the application, and has a name only.</summary>
     public static string ResolveGhosttyLibrary(string? explicitPath = null)
     {
-        if (OperatingSystem.IsBrowser())
+        if (OperatingSystem.IsBrowser() || OperatingSystem.IsIOS())
         {
             return "libghostty-vt";
         }

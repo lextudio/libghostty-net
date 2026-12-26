@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using LibGhostty;
 
 namespace LibGhostty.Net.Tests;
@@ -22,6 +25,22 @@ public sealed class GhosttyRuntimeAssetsTests
 	{
 		Assert.Equal(expected, GhosttyRuntimeAssets.ResolveRuntimeIdentifier(isWindows, isLinux, isMacOS, isAndroid, architecture));
 	}
+
+    /// <summary>The linker of an iOS application drops every function that the targets of the package do not name.</summary>
+    [Fact]
+    public void TheTargetsNameEveryFunctionThatTheLibraryLoads()
+    {
+        var source = Path.Combine(TestFolder(), "..", "..", "src", "LibGhostty.Net");
+        var loaded = Regex.Matches(File.ReadAllText(Path.Combine(source, "GhosttyNativeLibrary.cs")), "\\bLoad<\\w+>\\(\\s*\"(\\w+)\"")
+            .Select(match => match.Groups[1].Value).Distinct().Order();
+        var named = XDocument.Load(Path.Combine(source, "buildTransitive", "LibGhostty.Net.targets"))
+            .Descendants("LibGhosttyFunction").Single().Attribute("Include")!.Value
+            .Split(';', StringSplitOptions.TrimEntries).Order();
+
+        Assert.Equal(loaded, named);
+    }
+
+    private static string TestFolder([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
 
     [Fact]
     public void ExplicitGhosttyPathIsNormalizedAndReturned()

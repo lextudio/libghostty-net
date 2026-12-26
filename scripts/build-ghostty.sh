@@ -6,7 +6,8 @@
 # is the release's own; its signature was checked when it was added (BUILDING.md). Windows: the DLL of the release.
 # Linux, macOS and Android have no shared library there and are built from its source, from any host: Zig brings the
 # system libraries of Linux and macOS, Android needs the NDK (ANDROID_NDK_HOME). The browser gets a static library that
-# the build of a .NET program links into its runtime; the .wasm files of the release are modules of their own.
+# the build of a .NET program links into its runtime; the .wasm files of the release are modules of their own. iOS: the
+# static library of the release, which becomes part of the application.
 # Needs: Zig 0.17.0 (on PATH or in ZIG), curl, tar, unzip.
 set -euo pipefail
 
@@ -41,6 +42,11 @@ source_tree() {
 windows() { # <rid> <architecture in the file name>
   fetch "ghostty-vt-$version-$2-windows-gnu.zip"
   unzip -o -q -j "$work/download/ghostty-vt-$version-$2-windows-gnu.zip" '*/bin/ghostty-vt.dll' -d "$root/artifacts/native/$1"
+}
+
+ios() { # <rid>
+  fetch "ghostty-vt-$version.xcframework.zip"
+  unzip -o -q -j "$work/download/ghostty-vt-$version.xcframework.zip" '*/ios-arm64/libghostty-vt.a' -d "$root/artifacts/native/$1"
 }
 
 build() { # <rid> <Zig target> <library file> <PTY helper file> <compiler of the helper>...
@@ -86,6 +92,7 @@ for rid in "$@"; do
     osx-arm64) build "$rid" aarch64-macos.11.0 libghostty-vt.dylib libmuxer-pty.dylib "$zig" cc -target aarch64-macos.11.0 ;;
     android-arm64) android "$rid" aarch64 ;;
     android-x64) android "$rid" x86_64 ;;
+    ios-arm64) ios "$rid" ;;
     browser-wasm) browser "$rid" ;;
     *) echo "Unknown runtime: $rid" >&2; exit 2 ;;
   esac

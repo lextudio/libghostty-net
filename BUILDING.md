@@ -20,7 +20,7 @@ Run commands from the repository root. Native artifacts are written to `artifact
 | --- | --- |
 | `just check` | Build the managed library in Release configuration. |
 | `just test` | Build host native assets and run the managed/native tests for the current host. |
-| `just ghostty <rid>...` | Stage libghostty-vt and the Unix PTY helper for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `android-arm64`, `android-x64`, `browser-wasm`, from any host. |
+| `just ghostty <rid>...` | Stage libghostty-vt and the Unix PTY helper for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `android-arm64`, `android-x64`, `ios-arm64`, `browser-wasm`, from any host. |
 | `just native_windows` | Stage the Windows assets, with the ConPTY host built from `native/windows-terminal`. |
 | `just test_linux` | Build Linux x64 and ARM64 assets and run both Linux test suites in Docker. |
 | `just test_macos` | Build the macOS assets and run the test suite on a macOS host. |
@@ -33,6 +33,7 @@ Run commands from the repository root. Native artifacts are written to `artifact
 The library is the Ghostty project's own release, without changes except for the browser. `scripts/build-ghostty.sh` downloads it from `release.files.ghostty.org` and checks every file against `native/ghostty/SHA256SUMS`:
 
 - Windows: the DLL of the release.
+- iOS: the static library for devices in the xcframework of the release. The build of an application links it in: iOS loads no libraries that are not signed frameworks, and no Apple SDK is needed here. The linker drops what nothing calls, so `LibGhostty.Net.targets` names every function that `GhosttyNativeLibrary` loads; a test compares the two.
 - Linux (glibc 2.27 or later), macOS (11 or later) and Android (API level 24 or later): the release has no shared library for these, so they are built from its source with the options in the script. No Apple SDK is needed.
 
 Android has its own files because its C library is not glibc: the Linux ones do not load there. They are aligned to memory pages of 16 KB.
@@ -49,7 +50,7 @@ The browser gets a static library, `libghostty-vt.a`, that the build of a .NET p
 
 ## Continuous integration
 
-`.github/workflows/native-assets.yml` stages every runtime, tests Linux and Windows on both architectures and the browser, and packs. A tag `v<version>` that matches the project's version also publishes to GitHub Packages. Not covered there, so run by hand before a tag: `just test_macos` on a Mac, and the Android files in an application.
+`.github/workflows/native-assets.yml` stages every runtime, tests Linux and Windows on both architectures and the browser, and packs. A tag `v<version>` that matches the project's version also publishes to GitHub Packages. Not covered there, so run by hand before a tag: `just test_macos` on a Mac, and the Android and iOS files in an application.
 
 ## Packaging
 
@@ -88,12 +89,13 @@ runtimes/android-x64/native/
 buildTransitive/
  LibGhostty.Net.targets
  browser-wasm/libghostty-vt.a
+ ios-arm64/libghostty-vt.a
 ```
 
 Check the package contents with:
 
 ```sh
-pwsh scripts/check-package.ps1 artifacts/packages/LibGhostty.Net.1.1.1.nupkg
+pwsh scripts/check-package.ps1 artifacts/packages/LibGhostty.Net.1.2.0.nupkg
 ```
 
 The package includes `README.md` as its NuGet package readme. Build instructions remain repository documentation in this file and are not copied into the package readme.

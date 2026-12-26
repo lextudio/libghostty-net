@@ -205,6 +205,11 @@ public sealed unsafe partial class GhosttyNativeLibrary : IDisposable
         {
             LibraryPath = libraryPath; // a name: the engine is part of the runtime
         }
+        else if (OperatingSystem.IsIOS())
+        {
+            LibraryPath = libraryPath; // a name: the engine is part of the application
+            _library = NativeLibrary.GetMainProgramHandle();
+        }
         else
         {
             LibraryPath = Path.GetFullPath(libraryPath);
@@ -558,7 +563,7 @@ public sealed unsafe partial class GhosttyNativeLibrary : IDisposable
 
     private void FreeLibrary()
     {
-        if (_library != IntPtr.Zero)
+        if (_library != IntPtr.Zero && !OperatingSystem.IsIOS())
         {
             NativeLibrary.Free(_library);
         }

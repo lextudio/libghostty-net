@@ -6,7 +6,7 @@ project := "src/LibGhostty.Net/LibGhostty.Net.csproj"
 native_root := justfile_directory() / "artifacts/native"
 tests_project := "tests/LibGhostty.Net.Tests/LibGhostty.Net.Tests.csproj"
 tests_image := "libghostty-net/ghostty-tests:net10.0"
-nuget_package := "artifacts/packages/LibGhostty.Net.1.1.1.nupkg"
+nuget_package := "artifacts/packages/LibGhostty.Net.1.2.0.nupkg"
 nuget_source := env_var_or_default("NUGET_SOURCE", "https://api.nuget.org/v3/index.json")
 nuget_push_command := if env_var_or_default("NUGET_API_KEY", "") == "" { "dotnet nuget push \"" + nuget_package + "\" --source \"" + nuget_source + "\" --skip-duplicate --interactive" } else if os() == "windows" { "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + (justfile_directory() / "scripts/publish-nuget.ps1") + "\" -Package \"" + nuget_package + "\" -Source \"" + nuget_source + "\"" } else { "dotnet nuget push \"" + nuget_package + "\" --source \"" + nuget_source + "\" --api-key \"$NUGET_API_KEY\" --skip-duplicate --interactive" }
 
